@@ -1,277 +1,219 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-Search,
-Eye,
-HandCoins,
-Wallet,
-CreditCard,
-} from "lucide-react";
+import { Search, Plus } from "lucide-react";
+import apiRequest from "@/lib/api";
 
-const initialLoans = [
-{
-id: "LN-001",
-customerId: "CUS-001",
-customer: "Rahim Ahmed",
-phone: "01712345678",
-principal: 50000,
-interest: 5000,
-paid: 20000,
-outstanding: 35000,
-date: "01 Jan 2026",
-status: "Active",
-},
-{
-id: "LN-002",
-customerId: "CUS-002",
-customer: "Karim Uddin",
-phone: "01812345678",
-principal: 30000,
-interest: 3000,
-paid: 15000,
-outstanding: 18000,
-date: "05 Feb 2026",
-status: "Active",
-},
-{
-id: "LN-003",
-customerId: "CUS-003",
-customer: "Abdul Hasan",
-phone: "01912345678",
-principal: 20000,
-interest: 2000,
-paid: 22000,
-outstanding: 0,
-date: "10 Mar 2026",
-status: "Completed",
-},
-{
-id: "LN-004",
-customerId: "CUS-001",
-customer: "Rahim Ahmed",
-phone: "01712345678",
-principal: 30000,
-interest: 3000,
-paid: 10000,
-outstanding: 23000,
-date: "15 Mar 2026",
-status: "Active",
-},
-];
+const money = (n) => `৳${Number(n || 0).toLocaleString("en-BD")}`;
+const field = "w-full rounded-lg border border-gray-200 px-3 py-2";
 
-const formatMoney = (amount) =>
-`৳${amount.toLocaleString("en-BD")}`;
+async function fetchAll(path, key) {
+  const items = [];
+  let page = 1;
+  let pages = 1;
+  do {
+    const data = await apiRequest(`${path}?limit=100&page=${page}`);
+    items.push(...data[key]);
+    pages = data.totalPages;
+    page += 1;
+  } while (page <= pages);
+  return items;
+}
 
 export default function WorkerLoansPage() {
-const [loans] = useState(initialLoans);
-const [search, setSearch] = useState("");
-const [statusFilter, setStatusFilter] = useState("All");
+  const [loans, setLoans] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [form, setForm] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-const filteredLoans = loans.filter((loan) => {
-const matchesSearch =
-loan.id.toLowerCase().includes(search.toLowerCase()) ||
-loan.customer.toLowerCase().includes(search.toLowerCase()) ||
-loan.phone.includes(search);
+  const load = useCallback(
+    () =>
+      Promise.all([fetchAll("/loans", "loans"), fetchAll("/customers", "customers")])
+        .then(([loanList, customerList]) => {
+          setLoans(loanList);
+          setCustomers(customerList.filter((c) => c.status === "active"));
+          setError("");
+        })
+        .catch((e) => setError(e.message))
+        .finally(() => setLoading(false)),
+    []
+  );
 
-const matchesStatus =
-  statusFilter === "All" || loan.status === statusFilter;
+  useEffect(() => {
+    load();
+  }, [load]);
 
-return matchesSearch && matchesStatus;
+  const openForm = () => {
+    setError("");
+    setForm({
+      customer: "",
+      principalAmount: "",
+      disbursementDate: new Date().toLocaleDateString("en-CA"),
+      notes: "",
+    });
+  };
 
+  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-});
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await apiRequest("/loans", { method: "POST", body: JSON.stringify(form) });
+      setForm(null);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
-const totalPrincipal = loans.reduce(
-(sum, loan) => sum + loan.principal,
-0
-);
+  const term = search.toLowerCase();
+  const rows = loans.filter(
+    (l) =>
+      (status === "all" || l.status === status) &&
+      `${l.loanCode} ${l.customer?.name} ${l.customer?.phone}`.toLowerCase().includes(term)
+  );
+  const valid = loans.filter((l) => l.status !== "cancelled");
+  const sum = (key) => valid.reduce((total, l) => total + l[key], 0);
 
-const totalOutstanding = loans.reduce(
-(sum, loan) => sum + loan.outstanding,
-0
-);
-
-return ( <div className="space-y-6">
-
-```
-  {/* Header */}
-  <div>
-    <h1 className="text-2xl font-bold text-gray-800">
-      My Loans
-    </h1>
-
-    <p className="mt-1 text-sm text-gray-500">
-      View loans of your assigned customers.
-    </p>
-  </div>
-
-  {/* Summary Cards */}
-  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-
-    <div className="card">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">Total Loans</p>
-        <CreditCard className="text-blue-600" size={22} />
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">My Loans</h1>
+          <p className="mt-1 text-sm text-gray-500">Loans of your assigned customers.</p>
+        </div>
+        <button
+          onClick={openForm}
+          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
+        >
+          <Plus size={17} /> Add Loan
+        </button>
       </div>
 
-      <h2 className="mt-3 text-2xl font-bold text-gray-800">
-        {loans.length}
-      </h2>
-    </div>
+      {error && !form && (
+        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>
+      )}
 
-    <div className="card">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">Total Principal</p>
-        <HandCoins className="text-emerald-600" size={22} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {[
+          ["Total Loans", loans.length],
+          ["Total Principal", money(sum("principalAmount"))],
+          ["Total Outstanding", money(sum("outstandingAmount"))],
+        ].map(([label, value]) => (
+          <div className="card" key={label}>
+            <p className="text-sm text-gray-500">{label}</p>
+            <h2 className="mt-3 text-2xl font-bold text-gray-800">{value}</h2>
+          </div>
+        ))}
       </div>
 
-      <h2 className="mt-3 text-2xl font-bold text-gray-800">
-        {formatMoney(totalPrincipal)}
-      </h2>
-    </div>
-
-    <div className="card">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">Total Outstanding</p>
-        <Wallet className="text-red-500" size={22} />
-      </div>
-
-      <h2 className="mt-3 text-2xl font-bold text-red-500">
-        {formatMoney(totalOutstanding)}
-      </h2>
-    </div>
-
-  </div>
-
-  {/* Loan Table */}
-  <div className="card">
-
-    <div className="mb-5 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-
-      <h2 className="text-lg font-semibold text-gray-800">
-        Loan Records
-      </h2>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-
-        <div className="relative">
-          <Search
-            size={18}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-
-          <input
-            type="text"
-            placeholder="Search loan or customer..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full sm:w-64 rounded-lg border border-gray-200 py-2 pl-10 pr-3 outline-none focus:border-emerald-500"
-          />
+      <div className="card">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <div className="relative">
+            <Search size={18} className="absolute left-3 top-3 text-gray-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search loan or customer..."
+              className="rounded-lg border border-gray-200 py-2 pl-10 pr-3"
+            />
+          </div>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="rounded-lg border border-gray-200 px-3 py-2"
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
         </div>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-gray-200 px-3 py-2 outline-none focus:border-emerald-500"
-        >
-          <option value="All">All Status</option>
-          <option value="Active">Active</option>
-          <option value="Completed">Completed</option>
-        </select>
-
+        <div className="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                {["Loan ID", "Customer", "Principal", "Interest", "Paid", "Outstanding", "Date", "Status"].map(
+                  (h) => <th key={h}>{h}</th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((l) => (
+                <tr key={l._id}>
+                  <td>{l.loanCode}</td>
+                  <td>
+                    <Link href={`/worker/customers/${l.customer?._id}`} className="font-medium text-blue-600">
+                      {l.customer?.name}
+                    </Link>
+                  </td>
+                  <td>{money(l.principalAmount)}</td>
+                  <td>{money(l.totalInterest)}</td>
+                  <td>{money(l.totalPaid)}</td>
+                  <td>{money(l.outstandingAmount)}</td>
+                  <td>{new Date(l.disbursementDate).toLocaleDateString("en-GB")}</td>
+                  <td className="capitalize">{l.status}</td>
+                </tr>
+              ))}
+              {!rows.length && (
+                <tr>
+                  <td colSpan="8">{loading ? "Loading..." : "No loans found."}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      {form && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-xl bg-white p-6">
+            <h2 className="text-xl font-bold text-gray-800">Add Loan</h2>
+            {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>}
+            <label className="block">
+              Customer
+              <select name="customer" value={form.customer} onChange={change} required className={field}>
+                <option value="">Select customer</option>
+                {customers.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name} ({c.customerCode})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              Principal Amount (৳)
+              <input type="number" name="principalAmount" min="1" step="0.01" value={form.principalAmount} onChange={change} required className={field} />
+            </label>
+            <label className="block">
+              Disbursement Date
+              <input type="date" name="disbursementDate" value={form.disbursementDate} onChange={change} required className={field} />
+            </label>
+            <label className="block">
+              Notes
+              <textarea name="notes" maxLength={500} value={form.notes} onChange={change} className={field} />
+            </label>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setForm(null)} className="rounded-lg border border-gray-200 px-4 py-2">
+                Cancel
+              </button>
+              <button disabled={saving} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">
+                {saving ? "Saving..." : "Save Loan"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
-
-    <div className="overflow-x-auto">
-      <table className="w-full text-left">
-
-        <thead>
-          <tr>
-            <th>Loan ID</th>
-            <th>Customer</th>
-            <th>Principal</th>
-            <th>Interest</th>
-            <th>Paid</th>
-            <th>Outstanding</th>
-            <th>Status</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {filteredLoans.map((loan) => (
-            <tr key={loan.id}>
-
-              <td className="font-medium">
-                {loan.id}
-              </td>
-
-              <td>
-                <div className="font-medium text-gray-800">
-                  {loan.customer}
-                </div>
-
-                <div className="text-xs text-gray-500">
-                  {loan.phone}
-                </div>
-              </td>
-
-              <td>{formatMoney(loan.principal)}</td>
-
-              <td>{formatMoney(loan.interest)}</td>
-
-              <td className="text-emerald-600">
-                {formatMoney(loan.paid)}
-              </td>
-
-              <td className="font-semibold">
-                {formatMoney(loan.outstanding)}
-              </td>
-
-              <td>
-                <span
-                  className={`badge ${
-                    loan.status === "Active"
-                      ? "badge-success"
-                      : "badge-warning"
-                  }`}
-                >
-                  {loan.status}
-                </span>
-              </td>
-
-              <td>
-                <Link
-                  href={`/worker/customers/${loan.customerId}`}
-                  className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700"
-                >
-                  <Eye size={17} />
-                  View
-                </Link>
-              </td>
-
-            </tr>
-          ))}
-
-          {filteredLoans.length === 0 && (
-            <tr>
-              <td colSpan="8" className="py-10 text-center text-gray-500">
-                No loans found.
-              </td>
-            </tr>
-          )}
-
-        </tbody>
-      </table>
-    </div>
-
-    <p className="mt-4 text-sm text-gray-500">
-      Showing {filteredLoans.length} of {loans.length} loans
-    </p>
-
-  </div>
-
-</div>
-)}
+  );
+}

@@ -12,8 +12,9 @@ import {
   Wallet,
   UserCog,
   FileBarChart,
-  Settings,
 } from "lucide-react";
+
+import { useCurrentUser, logout } from "@/lib/session";
 
 const menuItems = [
   {
@@ -51,15 +52,11 @@ const menuItems = [
     href: "/admin/reports",
     icon: FileBarChart,
   },
-  {
-    name: "Settings",
-    href: "/admin/settings",
-    icon: Settings,
-  },
 ];
 
 function SidebarContent() {
   const pathname = usePathname();
+  const user = useCurrentUser();
 
   return (
     <aside className="fixed left-0 top-0 flex h-screen w-64 flex-col bg-slate-900 text-white">
@@ -111,15 +108,21 @@ function SidebarContent() {
       <div className="border-t border-slate-700 p-4">
         <div className="flex items-center gap-3 rounded-lg bg-slate-800 p-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 font-semibold">
-            A
+            {user.initial}
           </div>
 
           <div>
-            <p className="text-sm font-semibold">Administrator</p>
-            <p className="text-xs text-slate-400">Admin Account</p>
+            <p className="text-sm font-semibold">{user.name}</p>
+            <p className="text-xs text-slate-400">{user.role}</p>
           </div>
         </div>
       </div>
+      <button
+        onClick={logout}
+        className="mx-4 mb-4 rounded-lg px-3 py-2 text-left text-sm text-red-300 hover:bg-slate-800"
+      >
+        Logout
+      </button>
     </aside>
   );
 }

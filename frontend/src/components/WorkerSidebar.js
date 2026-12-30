@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 import {
@@ -13,6 +13,8 @@ import {
   FileBarChart,
   LogOut,
 } from "lucide-react";
+
+import { useCurrentUser, logout } from "@/lib/session";
 
 const menuItems = [
   {
@@ -49,12 +51,7 @@ const menuItems = [
 
 function SidebarContent() {
   const pathname = usePathname();
-  const router = useRouter();
-
-  const handleLogout = () => {
-    localStorage.removeItem("lsms_user");
-    router.push("/login");
-  };
+  const user = useCurrentUser();
 
   return (
     <aside className="flex h-full w-64 flex-col bg-[#172033] text-white">
@@ -109,16 +106,16 @@ function SidebarContent() {
 
         <div className="mb-4">
           <p className="text-sm font-semibold">
-            Worker Account
+            {user.name}
           </p>
 
           <p className="mt-1 text-xs text-gray-400">
-            Employee Panel
+            {user.role}
           </p>
         </div>
 
         <button
-          onClick={handleLogout}
+          onClick={logout}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-red-300 transition hover:bg-gray-700"
         >
           <LogOut size={19} />
